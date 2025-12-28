@@ -61,7 +61,7 @@ if(Git_FOUND OR NGSCOPECLIENT_PACKAGE_VERSION)
 
 	# Ugly string parsing to make windows build happy
 	# First path: release candidate tags
-	if(NGSCOPECLIENT_VERSION_LONG MATCHES "v([0-9]*).([0-9]*)-rc([0-9])-([0-9]*)")
+	if(NGSCOPECLIENT_VERSION_LONG MATCHES "v([0-9]*).([0-9\.]*)-rc([0-9])-([0-9]*)")
 		set(MSI_VERSION "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}.${CMAKE_MATCH_4}")
 
 	# Release tags
