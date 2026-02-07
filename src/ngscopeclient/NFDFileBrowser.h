@@ -36,7 +36,6 @@
 #define NFDFileBrowser_h
 
 #include "FileBrowser.h"
-#include <nfd.h>
 #include <future>
 
 /**

@@ -34,6 +34,7 @@
  */
 #ifndef TextureManager_h
 #define TextureManager_h
+#include "AbstractRenderingEnvironment.h"
 
 class TextureManager;
 
@@ -111,7 +112,7 @@ public:
 		const std::string& name,
 		const std::string& path);
 
-	GLFWimage LoadPNGToGLFWImage(const std::string& path);
+	std::shared_ptr<const AbstractRenderingEnvironment::NativeImage> LoadPNGToNativeImage(const std::string& path);
 
 	ImTextureID GetTexture(const std::string& name)
 	{

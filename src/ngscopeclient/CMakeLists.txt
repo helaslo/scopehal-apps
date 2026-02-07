@@ -43,7 +43,6 @@ add_executable(ngscopeclient
 	../imgui/imgui_draw.cpp
 	../imgui/imgui_tables.cpp
 	../imgui/imgui_widgets.cpp
-	../imgui/backends/imgui_impl_glfw.cpp
 	../imgui/backends/imgui_impl_vulkan.cpp
 	../imgui/misc/cpp/imgui_stdlib.cpp
 	../imgui-node-editor/imgui_node_editor.cpp
@@ -128,7 +127,9 @@ add_custom_target(
 add_custom_target(
 	ngicons
 	COMMENT "Copying icons..."
-	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/src/ngscopeclient/icons ${CMAKE_BINARY_DIR}/src/ngscopeclient/icons)
+#	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/src/ngscopeclient/icons ${CMAKE_BINARY_DIR}/src/ngscopeclient/icons
+	COMMAND exit
+)
 
 get_target_property(SPIRV_SHADERS protocolshaders SOURCES)
 add_custom_target(
@@ -182,9 +183,12 @@ target_include_directories(ngscopeclient
 	PRIVATE
 	${CMAKE_CURRENT_BINARY_DIR}
 	)
+
+set(IMGUI_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../imgui/)
+
 target_include_directories(ngscopeclient
 	SYSTEM PRIVATE
-	${CMAKE_CURRENT_SOURCE_DIR}/../imgui/
+	${IMGUI_INCLUDE_DIR}
 	${CMAKE_CURRENT_SOURCE_DIR}/../imgui/misc/cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../imgui_markdown
 	${CMAKE_CURRENT_SOURCE_DIR}/../implot/
@@ -206,7 +210,6 @@ endif()
 target_link_libraries(ngscopeclient
 	scopehal
 	scopeprotocols
-	nfd
 	PNG::PNG
 	${PLATFORM_LIBS}
 	)
@@ -356,3 +359,6 @@ elseif(WIN32)
 	message("Skipping MSI package build; define WIXPATH to enable")
 endif()
 
+add_subdirectory(render_envs/glfw)
+
+target_link_libraries(scopehal nfd)

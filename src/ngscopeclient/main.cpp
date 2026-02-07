@@ -38,6 +38,7 @@
 #include "MainWindow.h"
 #include "../scopeprotocols/scopeprotocols.h"
 #include "imgui_internal.h"
+#include "render_envs/glfw/GLFWRenderingEnvironment.h"
 
 using namespace std;
 
@@ -91,7 +92,7 @@ int main(int argc, char* argv[])
 {
 	//Global settings
 	Severity console_verbosity = Severity::NOTICE;
-
+	g_renderEnv=std::make_unique<GLFWRenderingEnvironment>();
 	string sessionToOpen;
 	vector<string> instrumentConnectionStrings;
 	for(int i=1; i<argc; i++)
@@ -205,7 +206,7 @@ int main(int argc, char* argv[])
 		if(need_relaunch)
 		{
 			LogDebug("Re-exec'ing with correct environment\n");
-			Relaunch(argc, argv);
+			// Relaunch(argc, argv);
 		}
 	#endif
 
@@ -268,7 +269,7 @@ int main(int argc, char* argv[])
 		}
 
 		//Main event loop
-		while(!glfwWindowShouldClose(g_mainWindow->GetWindow()))
+		while(!g_mainWindow->ShallClose())
 		{
 			//Check which event loop model to use
 			if(session.GetPreferences().GetEnumRaw("Power.Events.event_driven_ui") == 1)
@@ -284,7 +285,6 @@ int main(int argc, char* argv[])
 	}
 
 	//Done, clean up
-	g_mainWindow = nullptr;
 	ScopehalStaticCleanup();
 	return 0;
 }

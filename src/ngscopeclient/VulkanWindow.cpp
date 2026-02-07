@@ -36,6 +36,8 @@
 #include "ngscopeclient.h"
 #include "TextureManager.h"
 #include "VulkanWindow.h"
+
+#include "render_envs/glfw/GLFWRenderingEnvironment.h"
 #include "VulkanFFTPlan.h"
 
 using namespace std;
@@ -66,13 +68,6 @@ VulkanWindow::VulkanWindow(const string& title, shared_ptr<QueueHandle> queue)
 	, m_semaphoreIndex(0)
 	, m_frameIndex(0)
 	, m_lastFrameIndex(0)
-	, m_width(0)
-	, m_height(0)
-	, m_fullscreen(false)
-	, m_windowedX(0)
-	, m_windowedY(0)
-	, m_windowedWidth(0)
-	, m_windowedHeight(0)
 	, m_title(title)
 {
 	//Initialize ImGui
@@ -95,33 +90,26 @@ VulkanWindow::VulkanWindow(const string& title, shared_ptr<QueueHandle> queue)
 	style.WindowRounding = 0.0f;
 	style.Colors[ImGuiCol_WindowBg].w = 1.0f;
 
-	//Don't create an OpenGL context - we use Vulkan
-	glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-
-	//Don't move the mouse pointer when creating fullscreen windows
-	glfwWindowHint(GLFW_CENTER_CURSOR, GLFW_FALSE);
-
-	//Scale the initial window size by the monitor DPI
-	glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+	g_renderEnv->PerformInitialSetup();
 
 	//Create the window
-	m_window = glfwCreateWindow(1280, 720, title.c_str(), nullptr, nullptr);
-	if(!m_window)
+	if(auto window_ret = g_renderEnv->CreateWindow(1280, 720, title))
+	{
+		m_window = *window_ret;
+	}
+	else
 	{
 		LogError("Window creation failed\n");
 		abort();
 	}
 
 	//Create a Vulkan surface for drawing onto
-	VkSurfaceKHR surface;
-	if(VK_SUCCESS != glfwCreateWindowSurface(**g_vkInstance, m_window, nullptr, &surface))
+	m_surface = m_window->GetVulkanSurface(g_vkInstance);
+	if(!m_surface)
 	{
 		LogError("Vulkan surface creation failed\n");
 		abort();
 	}
-
-	//Encapsulate the generated surface in a C++ object for easier access
-	m_surface = make_shared<vk::raii::SurfaceKHR>(*g_vkInstance, surface);
 
 	//Make a descriptor pool for ImGui
 	//TODO: tune sizes?
@@ -156,7 +144,7 @@ VulkanWindow::VulkanWindow(const string& title, shared_ptr<QueueHandle> queue)
 	//Allocate frame state
 	vk::SemaphoreCreateInfo sinfo;
 	vk::FenceCreateInfo finfo(vk::FenceCreateFlagBits::eSignaled);
-	for(size_t i=0; i<m_backBuffers.size(); i++)
+	for(size_t i = 0; i < m_backBuffers.size(); i++)
 	{
 		m_imageAcquiredSemaphores.push_back(make_unique<vk::raii::Semaphore>(*g_vkComputeDevice, sinfo));
 		m_renderCompleteSemaphores.push_back(make_unique<vk::raii::Semaphore>(*g_vkComputeDevice, sinfo));
@@ -166,7 +154,7 @@ VulkanWindow::VulkanWindow(const string& title, shared_ptr<QueueHandle> queue)
 	}
 
 	//Initialize ImGui
-	ImGui_ImplGlfw_InitForVulkan(m_window, true);
+	m_window->InitForVulkan(true);
 	ImGui_ImplVulkan_InitInfo info = {};
 	info.Instance = **g_vkInstance;
 	info.PhysicalDevice = **g_vkComputePhysicalDevice;
@@ -206,11 +194,9 @@ VulkanWindow::VulkanWindow(const string& title, shared_ptr<QueueHandle> queue)
 		string surfName = prefix + "renderSurface";
 		string rpName = prefix + "renderCommandPool";
 
-		g_vkComputeDevice->setDebugUtilsObjectNameEXT(
-			vk::DebugUtilsObjectNameInfoEXT(
-				vk::ObjectType::eDescriptorPool,
-				reinterpret_cast<uint64_t>(static_cast<VkDescriptorPool>(**m_imguiDescriptorPool)),
-				poolName.c_str()));
+		g_vkComputeDevice->setDebugUtilsObjectNameEXT(vk::DebugUtilsObjectNameInfoEXT(vk::ObjectType::eDescriptorPool,
+			reinterpret_cast<uint64_t>(static_cast<VkDescriptorPool>(**m_imguiDescriptorPool)),
+			poolName.c_str()));
 
 		//Workaround for Mesa bug, see https://gitlab.freedesktop.org/mesa/mesa/-/issues/8596
 		if(g_vulkanDeviceIsAnyMesa)
@@ -220,47 +206,36 @@ VulkanWindow::VulkanWindow(const string& title, shared_ptr<QueueHandle> queue)
 		}
 		else
 		{
-			g_vkComputeDevice->setDebugUtilsObjectNameEXT(
-				vk::DebugUtilsObjectNameInfoEXT(
-					vk::ObjectType::eSurfaceKHR,
-					reinterpret_cast<uint64_t>(static_cast<VkSurfaceKHR>(**m_surface)),
-					surfName.c_str()));
+			g_vkComputeDevice->setDebugUtilsObjectNameEXT(vk::DebugUtilsObjectNameInfoEXT(vk::ObjectType::eSurfaceKHR,
+				reinterpret_cast<uint64_t>(static_cast<VkSurfaceKHR>(**m_surface)),
+				surfName.c_str()));
 		}
 
-		g_vkComputeDevice->setDebugUtilsObjectNameEXT(
-			vk::DebugUtilsObjectNameInfoEXT(
-				vk::ObjectType::eCommandPool,
-				reinterpret_cast<uint64_t>(static_cast<VkCommandPool>(**m_cmdPool)),
-				rpName.c_str()));
+		g_vkComputeDevice->setDebugUtilsObjectNameEXT(vk::DebugUtilsObjectNameInfoEXT(vk::ObjectType::eCommandPool,
+			reinterpret_cast<uint64_t>(static_cast<VkCommandPool>(**m_cmdPool)),
+			rpName.c_str()));
 
-		for(size_t i=0; i<m_backBuffers.size(); i++)
+		for(size_t i = 0; i < m_backBuffers.size(); i++)
 		{
 			string iaName = prefix + "imageAcquired[" + to_string(i) + "]";
 			string rcName = prefix + "renderComplete[" + to_string(i) + "]";
 			string fName = prefix + "fence[" + to_string(i) + "]";
 			string cbName = prefix + "cmdBuf[" + to_string(i) + "]";
 
-			g_vkComputeDevice->setDebugUtilsObjectNameEXT(
-				vk::DebugUtilsObjectNameInfoEXT(
-					vk::ObjectType::eSemaphore,
-					reinterpret_cast<uint64_t>(static_cast<VkSemaphore>(**m_imageAcquiredSemaphores[i])),
-					iaName.c_str()));
+			g_vkComputeDevice->setDebugUtilsObjectNameEXT(vk::DebugUtilsObjectNameInfoEXT(vk::ObjectType::eSemaphore,
+				reinterpret_cast<uint64_t>(static_cast<VkSemaphore>(**m_imageAcquiredSemaphores[i])),
+				iaName.c_str()));
+
+			g_vkComputeDevice->setDebugUtilsObjectNameEXT(vk::DebugUtilsObjectNameInfoEXT(vk::ObjectType::eSemaphore,
+				reinterpret_cast<uint64_t>(static_cast<VkSemaphore>(**m_renderCompleteSemaphores[i])),
+				rcName.c_str()));
+
+			g_vkComputeDevice->setDebugUtilsObjectNameEXT(vk::DebugUtilsObjectNameInfoEXT(vk::ObjectType::eFence,
+				reinterpret_cast<uint64_t>(static_cast<VkFence>(**m_fences[i])),
+				fName.c_str()));
 
 			g_vkComputeDevice->setDebugUtilsObjectNameEXT(
-				vk::DebugUtilsObjectNameInfoEXT(
-					vk::ObjectType::eSemaphore,
-					reinterpret_cast<uint64_t>(static_cast<VkSemaphore>(**m_renderCompleteSemaphores[i])),
-					rcName.c_str()));
-
-			g_vkComputeDevice->setDebugUtilsObjectNameEXT(
-				vk::DebugUtilsObjectNameInfoEXT(
-					vk::ObjectType::eFence,
-					reinterpret_cast<uint64_t>(static_cast<VkFence>(**m_fences[i])),
-					fName.c_str()));
-
-			g_vkComputeDevice->setDebugUtilsObjectNameEXT(
-				vk::DebugUtilsObjectNameInfoEXT(
-					vk::ObjectType::eCommandBuffer,
+				vk::DebugUtilsObjectNameInfoEXT(vk::ObjectType::eCommandBuffer,
 					reinterpret_cast<uint64_t>(static_cast<VkCommandBuffer>(**m_cmdBuffers[i])),
 					cbName.c_str()));
 		}
@@ -281,10 +256,10 @@ VulkanWindow::~VulkanWindow()
 	m_renderPass = nullptr;
 	m_swapchain = nullptr;
 	m_surface = nullptr;
-	glfwDestroyWindow(m_window);
+	m_window->Destroy();
 
 	ImGui_ImplVulkan_Shutdown();
-	ImGui_ImplGlfw_Shutdown();
+	m_window->ShutdownImGUI();
 	ImGui::DestroyContext(m_context);
 
 	m_imguiDescriptorPool = nullptr;
@@ -310,10 +285,10 @@ bool VulkanWindow::UpdateFramebuffer()
 	//If size doesn't match up, early out. We're probably in the middle of a resize.
 	//(This will be corrected next frame, so no worries)
 	auto caps = g_vkComputePhysicalDevice->getSurfaceCapabilitiesKHR(**m_surface);
-	int oldWidth = m_width;
-	int oldHeight = m_height;
-	glfwGetFramebufferSize(m_window, &m_width, &m_height);
-	if( (m_width == 0) || (m_height == 0) )
+	unsigned oldWidth = m_width;
+	unsigned oldHeight = m_height;
+	m_window->GetFrameBufferSize(m_width, m_height);
+	if((m_width == 0) || (m_height == 0))
 	{
 		LogTrace("Invalid size 0x0 reported (window minimized?)\n");
 		m_width = oldWidth;
@@ -322,10 +297,8 @@ bool VulkanWindow::UpdateFramebuffer()
 	}
 	LogTrace("Max image extent: %d x %d\n", caps.maxImageExtent.width, caps.maxImageExtent.height);
 	LogTrace("Current dims: %d x %d\n", m_width, m_height);
-	if( (caps.maxImageExtent.width < (unsigned int)m_width) ||
-		(caps.maxImageExtent.height < (unsigned int)m_height) ||
-		(caps.minImageExtent.width > (unsigned int)m_width) ||
-		(caps.minImageExtent.height > (unsigned int)m_height) )
+	if((caps.maxImageExtent.width < m_width) || (caps.maxImageExtent.height < m_height) ||
+		(caps.minImageExtent.width > m_width) || (caps.minImageExtent.height > m_height))
 	{
 		LogTrace("Size mismatch, retry after everything has caught up\n");
 		return false;
@@ -337,7 +310,7 @@ bool VulkanWindow::UpdateFramebuffer()
 	{
 		imageCount = caps.minImageCount;
 	}
-	else if((caps.maxImageCount != 0) && (caps.maxImageCount  < PREFERRED_IMAGE_COUNT))
+	else if((caps.maxImageCount != 0) && (caps.maxImageCount < PREFERRED_IMAGE_COUNT))
 	{
 		imageCount = caps.maxImageCount;
 	}
@@ -346,14 +319,9 @@ bool VulkanWindow::UpdateFramebuffer()
 		imageCount = PREFERRED_IMAGE_COUNT;
 	}
 
-	const VkFormat requestSurfaceImageFormat[] =
-	{
-		VK_FORMAT_B8G8R8A8_UNORM,
-		VK_FORMAT_R8G8B8A8_UNORM
-	};
+	const VkFormat requestSurfaceImageFormat[] = {VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM};
 	const VkColorSpaceKHR requestSurfaceColorSpace = VK_COLORSPACE_SRGB_NONLINEAR_KHR;
-	auto format = ImGui_ImplVulkanH_SelectSurfaceFormat(
-		**g_vkComputePhysicalDevice,
+	auto format = ImGui_ImplVulkanH_SelectSurfaceFormat(**g_vkComputePhysicalDevice,
 		**m_surface,
 		requestSurfaceImageFormat,
 		(size_t)IM_ARRAYSIZE(requestSurfaceImageFormat),
@@ -367,8 +335,7 @@ bool VulkanWindow::UpdateFramebuffer()
 	vk::SwapchainKHR oldSwapchainIfValid = {};
 	if(oldSwapchain != nullptr)
 		oldSwapchainIfValid = **oldSwapchain;
-	vk::SwapchainCreateInfoKHR chainInfo(
-		{},
+	vk::SwapchainCreateInfoKHR chainInfo({},
 		**m_surface,
 		imageCount,
 		surfaceFormat,
@@ -380,14 +347,13 @@ bool VulkanWindow::UpdateFramebuffer()
 		{},
 		vk::SurfaceTransformFlagBitsKHR::eIdentity,
 		vk::CompositeAlphaFlagBitsKHR::eOpaque,
-		vk::PresentModeKHR::eFifo /*vk::PresentModeKHR::eImmediate*/ , //switch to eImmediate for benchmarking FPS
+		vk::PresentModeKHR::eFifo /*vk::PresentModeKHR::eImmediate*/,	 //switch to eImmediate for benchmarking FPS
 		true,
 		oldSwapchainIfValid);
 	m_swapchain = make_unique<vk::raii::SwapchainKHR>(*g_vkComputeDevice, chainInfo);
 
 	//Make render pass
-	vk::AttachmentDescription attachment(
-		{},
+	vk::AttachmentDescription attachment({},
 		surfaceFormat,
 		vk::SampleCountFlagBits::e1,
 		vk::AttachmentLoadOp::eClear,
@@ -398,8 +364,7 @@ bool VulkanWindow::UpdateFramebuffer()
 		vk::ImageLayout::ePresentSrcKHR);
 	vk::AttachmentReference colorAttachment({}, vk::ImageLayout::eColorAttachmentOptimal);
 	vk::SubpassDescription subpass({}, vk::PipelineBindPoint::eGraphics, {}, colorAttachment);
-	vk::SubpassDependency subpassDep(
-		VK_SUBPASS_EXTERNAL,
+	vk::SubpassDependency subpassDep(VK_SUBPASS_EXTERNAL,
 		0,
 		vk::PipelineStageFlagBits::eColorAttachmentOutput,
 		vk::PipelineStageFlagBits::eColorAttachmentOutput,
@@ -409,28 +374,23 @@ bool VulkanWindow::UpdateFramebuffer()
 	vk::RenderPassCreateInfo passInfo({}, attachment, subpass, subpassDep);
 	m_renderPass = make_unique<vk::raii::RenderPass>(*g_vkComputeDevice, passInfo);
 
-	//Make per-frame buffer views and framebuffers
+	//Make  per-frame buffer views and framebuffers
 	m_backBuffers = m_swapchain->getImages();
 	auto nbuffers = m_backBuffers.size();
 	m_backBufferViews.resize(nbuffers);
 	m_framebuffers.resize(nbuffers);
 	m_texturesUsedThisFrame.resize(nbuffers);
-	for (uint32_t i = 0; i < nbuffers; i++)
+	for(uint32_t i = 0; i < nbuffers; i++)
 	{
 		vk::ComponentMapping components(
-		vk::ComponentSwizzle::eR, vk::ComponentSwizzle::eG, vk::ComponentSwizzle::eB, vk::ComponentSwizzle::eA);
+			vk::ComponentSwizzle::eR, vk::ComponentSwizzle::eG, vk::ComponentSwizzle::eB, vk::ComponentSwizzle::eA);
 		vk::ImageSubresourceRange subrange(vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1);
 		vk::ImageViewCreateInfo vinfo(
-			{},
-			m_backBuffers[i],
-			vk::ImageViewType::e2D,
-			surfaceFormat,
-			components,
-			subrange);
+			{}, m_backBuffers[i], vk::ImageViewType::e2D, surfaceFormat, components, subrange);
 		m_backBufferViews[i] = make_unique<vk::raii::ImageView>(*g_vkComputeDevice, vinfo);
 
 		vk::FramebufferCreateInfo fbinfo({}, **m_renderPass, **m_backBufferViews[i], m_width, m_height, 1);
-		m_framebuffers[i] = make_unique<vk::raii::Framebuffer>(*g_vkComputeDevice,fbinfo);
+		m_framebuffers[i] = make_unique<vk::raii::Framebuffer>(*g_vkComputeDevice, fbinfo);
 	}
 
 	m_resizeEventPending = false;
@@ -447,28 +407,29 @@ void VulkanWindow::Render()
 		//waitIdle is exclusive with all other operations
 		lock_guard<shared_mutex> lock(g_vulkanActivityMutex);
 		g_vkComputeDevice->waitIdle();
-		glfwSetWindowSize(m_window, m_pendingWidth, m_pendingHeight);
+		m_window->UpdateWindowSize(m_pendingWidth, m_pendingHeight);
 		return;
 	}
 
 	//Check for resize
-	int fbWidth = 0;
-	int fbHeight = 0;
-	glfwGetFramebufferSize(m_window, &fbWidth, &fbHeight);
-	if( (fbWidth != m_width) || (fbHeight != m_height) )
+	unsigned fbWidth = 0;
+	unsigned fbHeight = 0;
+	m_window->GetFrameBufferSize(fbWidth, fbHeight);
+	if((fbWidth != m_width) || (fbHeight != m_height))
 	{
 		m_resizeEventPending = true;
 
-		//Windows: this can fail and return 0x0 if window is minimized, which throws things off
-		//Just bail and don't draw anything in this case.
-		//See https://github.com/ngscopeclient/scopehal-apps/issues/893
-		#ifdef _WIN32
-			if(glfwGetWindowAttrib(m_window, GLFW_ICONIFIED))
-			{
-				this_thread::sleep_for(chrono::milliseconds(10));
-				return;
-			}
-		#endif
+//Windows: this can fail and return 0x0 if window is minimized, which throws things off
+//Just bail and don't draw anything in this case.
+//See https://github.com/ngscopeclient/scopehal-apps/issues/893
+#ifdef _WIN32
+		m_window->IsMinimized()
+		if(m_window->IsMinimized())
+		{
+			this_thread::sleep_for(chrono::milliseconds(10));
+			return;
+		}
+#endif
 	}
 
 	//If we're re-rendering after the window size changed, fix up the framebuffer before we worry about anything else
@@ -484,7 +445,7 @@ void VulkanWindow::Render()
 		QueueLock qlock(m_renderQueue);
 		ImGui_ImplVulkan_NewFrame();
 	}
-	ImGui_ImplGlfw_NewFrame();
+	m_window->NewFrame();
 	ImGui::NewFrame();
 
 	//Make sure the old frame has completed
@@ -495,7 +456,7 @@ void VulkanWindow::Render()
 	RenderUI();
 
 	//Internal GUI rendering
-	set<shared_ptr<Texture> > texturesToClear = m_texturesUsedThisFrame[m_lastFrameIndex];
+	set<shared_ptr<Texture>> texturesToClear = m_texturesUsedThisFrame[m_lastFrameIndex];
 	m_texturesUsedThisFrame[m_lastFrameIndex].clear();
 	ImGui::Render();
 
@@ -510,18 +471,18 @@ void VulkanWindow::Render()
 			auto result = m_swapchain->acquireNextImage(UINT64_MAX, **m_imageAcquiredSemaphores[m_semaphoreIndex], {});
 			m_lastFrameIndex = m_frameIndex;
 
-			//Accidental breaking API change in 1.4.324 Vulkan SDK release.
-			//See https://github.com/KhronosGroup/Vulkan-Hpp/issues/2260
-			//We can remove this first ifdef path when all supported platforms ship .324 and newer SDK
-			#if (VK_HEADER_VERSION < 324)
-				//Old SDK: std::pair<Result, uint32_t>
-				m_frameIndex = result.second;
-				if(result.first == vk::Result::eSuboptimalKHR)
-			#else
-				//New SD: vk::ResultValue<uint32_t>
-				m_frameIndex = result.value;
-				if(result.result == vk::Result::eSuboptimalKHR)
-			#endif
+//Accidental breaking API change in 1.4.324 Vulkan SDK release.
+//See https://github.com/KhronosGroup/Vulkan-Hpp/issues/2260
+//We can remove this first ifdef path when all supported platforms ship .324 and newer SDK
+#if (VK_HEADER_VERSION < 324)
+			//Old SDK: std::pair<Result, uint32_t>
+			m_frameIndex = result.second;
+			if(result.first == vk::Result::eSuboptimalKHR)
+#else
+			//New SD: vk::ResultValue<uint32_t>
+			m_frameIndex = result.value;
+			if(result.result == vk::Result::eSuboptimalKHR)
+#endif
 			{
 				// eSuboptimalKHR is actually a success code, meaning that although the image is suboptimal,
 				// we *did* acquire the next image from the swapchain. Proceed to render the suboptimal frame
@@ -555,8 +516,7 @@ void VulkanWindow::Render()
 		vk::ClearColorValue clearColor;
 		clearColor.setFloat32({0.1f, 0.1f, 0.1f, 1.0f});
 		clearValue.setColor(clearColor);
-		vk::RenderPassBeginInfo passInfo(
-			**m_renderPass,
+		vk::RenderPassBeginInfo passInfo(**m_renderPass,
 			**m_framebuffers[m_frameIndex],
 			vk::Rect2D(vk::Offset2D(0, 0), vk::Extent2D(m_width, m_height)),
 			clearValue);
@@ -573,8 +533,7 @@ void VulkanWindow::Render()
 		cmdBuf.end();
 
 		vk::PipelineStageFlags flags(vk::PipelineStageFlagBits::eColorAttachmentOutput);
-		vk::SubmitInfo info(
-			**m_imageAcquiredSemaphores[m_semaphoreIndex],
+		vk::SubmitInfo info(**m_imageAcquiredSemaphores[m_semaphoreIndex],
 			flags,
 			*cmdBuf,
 			**m_renderCompleteSemaphores[m_semaphoreIndex]);
@@ -634,55 +593,7 @@ void VulkanWindow::DoRender(vk::raii::CommandBuffer& /*cmdBuf*/)
 
 void VulkanWindow::SetFullscreen(bool fullscreen)
 {
-	m_fullscreen = fullscreen;
-
-	if(m_fullscreen)
-	{
-		LogTrace("Entering fullscreen mode\n");
-		LogIndenter li;
-
-		m_windowedWidth = m_width;
-		m_windowedHeight = m_height;
-		glfwGetWindowPos(m_window, &m_windowedX, &m_windowedY);
-		LogTrace("Our window is at (%d, %d)\n", m_windowedX, m_windowedY);
-
-		//Find the centroid of our window
-		int centerX = m_windowedX + m_width/2;
-		int centerY = m_windowedY + m_height/2;
-
-		//Which monitor are we on?
-		int count;
-		auto monitors = glfwGetMonitors(&count);
-		for(int i=0; i<count; i++)
-		{
-			int xpos, ypos;
-			glfwGetMonitorPos(monitors[i], &xpos, &ypos);
-			auto mode = glfwGetVideoMode(monitors[i]);
-			LogTrace("Monitor %d is at (%d, %d), (%d x %d)\n", i, xpos, ypos, mode->width, mode->height);
-			LogIndenter li2;
-
-			if( (centerX >= xpos) && (centerY >= ypos) &&
-				(centerX < (xpos + mode->width)) && (centerY < (ypos + mode->height)) )
-			{
-				LogTrace("We are on this monitor\n");
-				glfwSetWindowMonitor(m_window, monitors[i], 0, 0, mode->width, mode->height, GLFW_DONT_CARE);
-				break;
-			}
-		}
-	}
-
-	else
-	{
-		LogTrace("Leaving fullscreen mode\n");
-		glfwSetWindowMonitor(
-			m_window,
-			nullptr,
-			m_windowedX,
-			m_windowedY,
-			m_windowedWidth,
-			m_windowedHeight,
-			GLFW_DONT_CARE);
-	}
+	m_window->SetFullscreen(fullscreen);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -152,7 +152,7 @@ void MainWindow::FileMenu()
 		ImGui::Separator();
 
 		if(ImGui::MenuItem("Exit"))
-			glfwSetWindowShouldClose(m_window, 1);
+			m_window->RequestClose();
 
 		ImGui::EndMenu();
 	}
@@ -217,7 +217,7 @@ void MainWindow::ViewMenu()
 	if(ImGui::BeginMenu("View"))
 	{
 		if(ImGui::MenuItem("Fullscreen"))
-			SetFullscreen(!m_fullscreen);
+			SetFullscreen(!IsFullscreen());
 
 		ImGui::Separator();
 

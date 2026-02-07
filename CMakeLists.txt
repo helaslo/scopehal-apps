@@ -99,15 +99,7 @@ set(ANALYZE CACHE BOOL "Run static analysis on the code, requires cppcheck and c
 set(DISABLE_PCH CACHE BOOL "Disable precompiled headers as this may break certain configurations")
 set(BUILD_TESTING CACHE BOOL "Build unit tests")
 
-# Build with C++ 17 on Linux for maximum compatibility with older system
-# but for Windows, enable C++ 20 to bypass a deprecation warning
-# (workaround for https://github.com/KhronosGroup/Vulkan-Hpp/issues/2034)
-# even though we do not yet use any C++ 20 features in our codebase
-if(WIN32)
-	set(CMAKE_CXX_STANDARD 20)
-else()
-	set(CMAKE_CXX_STANDARD 17)
-endif()
+set(CMAKE_CXX_STANDARD 23)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON) # error if compiler doesn't support c++17
 set(CMAKE_CXX_EXTENSIONS OFF) # use c++17 instead of gnu++17
@@ -212,8 +204,6 @@ if(NOT OpenMP_CXX_FOUND)
 	message(FATAL_ERROR "ngscopeclient requires OpenMP but your C++ compiler does not appear to support it.")
 endif()
 
-# GLFW is required
-find_package(glfw3 3.2 REQUIRED)
 
 # Find Vulkan-related packages
 #WORKAROUND glslang does not look for SPIRV-Tools-opt but needs it on macOS, harmless elsewhere

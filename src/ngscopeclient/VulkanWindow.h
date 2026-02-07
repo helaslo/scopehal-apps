@@ -34,6 +34,7 @@
  */
 #ifndef VulkanWindow_h
 #define VulkanWindow_h
+#include "AbstractRenderingEnvironment.h"
 
 class Texture;
 
@@ -46,8 +47,8 @@ public:
 	VulkanWindow(const std::string& title, std::shared_ptr<QueueHandle> queue);
 	virtual ~VulkanWindow();
 
-	GLFWwindow* GetWindow()
-	{ return m_window; }
+	// GLFWwindow* GetWindow()
+	// { return m_window; }
 
 	// Return a DPI 'scale' value where 1 ~= 96DPI
 	// Akin to uses of `get_pango_context()->get_resolution() / 96` in glscopeclient
@@ -62,7 +63,7 @@ public:
 	{ m_texturesUsedThisFrame[m_frameIndex].emplace(tex); }
 
 	bool IsFullscreen()
-	{ return m_fullscreen; }
+	{ return m_window->IsFullscreen(); }
 
 protected:
 	bool UpdateFramebuffer();
@@ -72,7 +73,7 @@ protected:
 	virtual void RenderUI();
 
 	///@brief The underlying GLFW window object
-	GLFWwindow* m_window;
+	std::shared_ptr<AbstractRenderingEnvironment::Window> m_window;
 
 	///@brief ImGui context for GUI objects
 	ImGuiContext* m_context;
@@ -150,25 +151,10 @@ protected:
 	int m_minImageCount;
 
 	///@brief Current window width
-	int m_width;
+	unsigned m_width;
 
 	///@brief Current window height
-	int m_height;
-
-	///@brief Fullscreen flag
-	bool m_fullscreen;
-
-	///@brief Saved position before we went fullscreen
-	int m_windowedX;
-
-	///@brief Saved position before we went fullscreen
-	int m_windowedY;
-
-	///@brief Saved size before we went fullscreen
-	int m_windowedWidth;
-
-	///@brief Saved size before we went fullscreen
-	int m_windowedHeight;
+	unsigned m_height;
 
 	///@brief Textures used this frame
 	std::vector< std::set<std::shared_ptr<Texture> > > m_texturesUsedThisFrame;

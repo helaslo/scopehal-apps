@@ -35,21 +35,18 @@
 #include "ngscopeclient.h"
 #include "NFDFileBrowser.h"
 #include "MainWindow.h"
-#include <nfd_glfw3.h>
 
 using namespace std;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Construction / destruction
 
-NFDFileBrowser::NFDFileBrowser(
-	const string& initialPath,
+NFDFileBrowser::NFDFileBrowser(const string& initialPath,
 	const string& title,
 	const string& filterName,
 	const string& filterMask,
 	bool saveDialog,
-	MainWindow* parent
-	)
+	MainWindow* parent)
 	: m_parent(parent)
 	, m_initialPath(initialPath)
 	, m_title(title)
@@ -65,7 +62,7 @@ NFDFileBrowser::NFDFileBrowser(
 
 	m_filterMask = filterMask.substr(2);
 
-	m_future = async(launch::async, [this]{return ThreadProc(); } );
+	m_future = async(launch::async, [this] { return ThreadProc(); });
 }
 
 NFDFileBrowser::~NFDFileBrowser()
@@ -127,8 +124,8 @@ optional<string> NFDFileBrowser::ThreadProc()
 	}
 
 	nfdchar_t* outPath = nullptr;
-	nfdu8filteritem_t filterItem = { m_filterName.c_str(), m_filterMask.c_str() };
-	nfdresult_t result;
+	nfdu8filteritem_t filterItem = {m_filterName.c_str(), m_filterMask.c_str()};
+	nfdresult_t result = NFD_ERROR;
 	if(m_saveDialog)
 	{
 		//Fill out arguments
@@ -138,10 +135,16 @@ optional<string> NFDFileBrowser::ThreadProc()
 		args.filterList = &filterItem;
 		args.filterCount = 1;
 		args.defaultPath = nullptr;
-		if(!NFD_GetNativeWindowFromGLFWWindow(m_parent->GetWindow(), &args.parentWindow))
-			LogError("failed to get window handle\n");
 
-		result = NFD_SaveDialogU8_With(&outPath, &args);
+		if(auto optHandle = m_parent->GetNFDHandleForMainWindow(); optHandle)
+		{
+			args.parentWindow = *optHandle;
+			result = NFD_SaveDialogU8_With(&outPath, &args);
+		}
+		else
+		{
+			LogError("failed to get window handle\n");
+		}
 	}
 	else
 	{
@@ -152,11 +155,15 @@ optional<string> NFDFileBrowser::ThreadProc()
 		args.filterList = &filterItem;
 		args.filterCount = 1;
 		args.defaultPath = nullptr;
-		if(!NFD_GetNativeWindowFromGLFWWindow(m_parent->GetWindow(), &args.parentWindow))
+		if(auto optHandle = m_parent->GetNFDHandleForMainWindow(); optHandle)
+		{
+			args.parentWindow = *optHandle;
+			result = NFD_OpenDialogU8_With(&outPath, &args);
+		}
+		else
+		{
 			LogError("failed to get window handle\n");
-
-		//And run the dialog
-		result = NFD_OpenDialogU8_With(&outPath, &args);
+		}
 	}
 	if(result == NFD_OKAY)
 	{

@@ -222,29 +222,39 @@ using namespace std;
 
 void MainWindow::LoadAppIcon()
 {
-	//This code path is not used on macos which gets icons from the .app bundle
-	#ifndef __APPLE__
+//This code path is not used on macos which gets icons from the .app bundle
+#ifndef __APPLE__
 
-		//Wayland gets icons from the .desktop file unless you have xdg-toplevel-icon which glfw doesn't support
+	//Wayland gets icons from the .desktop file unless you have xdg-toplevel-icon which glfw doesn't support
 
-		//Load the images
-		const int nimages = 5;
-		GLFWimage images[nimages] =
+	std::string iconsFileNames[] = {
+		"icons/16x16/app-icon.png",
+		"icons/32x32/app-icon.png",
+		"icons/48x48/app-icon.png",
+		"icons/128x128/app-icon.png",
+		"icons/256x256/app-icon.png",
+	};
+
+	std::vector<std::shared_ptr<const AbstractRenderingEnvironment::NativeImage>> icons;
+
+	// Load the images
+	for(const auto& currentIconFile : iconsFileNames)
+	{
+		const auto location = FindDataFile(currentIconFile);
+		if(location.empty())
 		{
-			m_texmgr.LoadPNGToGLFWImage(FindDataFile("icons/16x16/app-icon.png")),
-			m_texmgr.LoadPNGToGLFWImage(FindDataFile("icons/32x32/app-icon.png")),
-			m_texmgr.LoadPNGToGLFWImage(FindDataFile("icons/48x48/app-icon.png")),
-			m_texmgr.LoadPNGToGLFWImage(FindDataFile("icons/128x128/app-icon.png")),
-			m_texmgr.LoadPNGToGLFWImage(FindDataFile("icons/256x256/app-icon.png"))
-		};
+			LogWarning("Failed to find icon: %s \n",currentIconFile.c_str());
+			continue;
+		}
+		auto icon = m_texmgr.LoadPNGToNativeImage(location);
+		if(icon)
+		{
+			icons.emplace_back(std::move(icon));
+		}
+	}
+	m_window->SetIconSet(icons);
 
-		//Set it as the window icon
-		glfwSetWindowIcon(m_window, nimages, images);
-
-		//Clean up
-		for(auto img : images)
-			delete[] img.pixels;
-	#endif
+#endif
 
 	m_texmgr.LoadTexture("app-icon", FindDataFile("icons/256x256/app-icon.png"));
 }
@@ -298,11 +308,12 @@ void MainWindow::LoadFilterIcons()
 	m_texmgr.LoadTexture("filter-can-analyzer", FindDataFile("icons/filters/filter-can-analyzer.png"));
 	m_texmgr.LoadTexture("filter-can-bitmask", FindDataFile("icons/filters/filter-can-bitmask.png"));
 	m_texmgr.LoadTexture("filter-can", FindDataFile("icons/filters/filter-can.png"));
-	m_texmgr.LoadTexture("filter-candump-import", FindDataFile ("icons/filters/filter-can-utils-import.png"));
+	m_texmgr.LoadTexture("filter-candump-import", FindDataFile("icons/filters/filter-can-utils-import.png"));
 	m_texmgr.LoadTexture("filter-cdrpll", FindDataFile("icons/filters/filter-cdrpll.png"));
 	m_texmgr.LoadTexture("filter-clip", FindDataFile("icons/filters/filter-clip.png"));
 	m_texmgr.LoadTexture("filter-clock-jitter-tie", FindDataFile("icons/filters/filter-clock-jitter-tie.png"));
-	m_texmgr.LoadTexture("filter-clock-recovery-dphy-hs-mode", FindDataFile("icons/filters/filter-clock-recovery-d-phy-hs-mode.png"));
+	m_texmgr.LoadTexture(
+		"filter-clock-recovery-dphy-hs-mode", FindDataFile("icons/filters/filter-clock-recovery-d-phy-hs-mode.png"));
 	m_texmgr.LoadTexture("filter-clock-recovery-uart", FindDataFile("icons/filters/filter-clock-recovery-uart.png"));
 	m_texmgr.LoadTexture("filter-complex-import", FindDataFile("icons/filters/filter-complex-import.png"));
 	m_texmgr.LoadTexture("filter-complex-spectrogram", FindDataFile("icons/filters/filter-complex-spectrogram.png"));
@@ -332,7 +343,8 @@ void MainWindow::LoadFilterIcons()
 	m_texmgr.LoadTexture("filter-emphasis", FindDataFile("icons/filters/filter-emphasis.png"));
 	m_texmgr.LoadTexture("filter-emphasis-removal", FindDataFile("icons/filters/filter-emphasis-removal.png"));
 	m_texmgr.LoadTexture("filter-envelope", FindDataFile("icons/filters/filter-envelope.png"));
-	m_texmgr.LoadTexture("filter-exponential-moving-average", FindDataFile("icons/filters/filter-exponential-moving-average.png"));
+	m_texmgr.LoadTexture(
+		"filter-exponential-moving-average", FindDataFile("icons/filters/filter-exponential-moving-average.png"));
 	m_texmgr.LoadTexture("filter-eyebitrate", FindDataFile("icons/filters/filter-eyebitrate.png"));
 	m_texmgr.LoadTexture("filter-eyeheight", FindDataFile("icons/filters/filter-eyeheight.png"));
 	m_texmgr.LoadTexture("filter-eyejitter", FindDataFile("icons/filters/filter-eyejitter.png"));
@@ -375,7 +387,8 @@ void MainWindow::LoadFilterIcons()
 	m_texmgr.LoadTexture("filter-memory", FindDataFile("icons/filters/filter-memory.png"));
 	m_texmgr.LoadTexture("filter-mil-std-1553", FindDataFile("icons/filters/filter-mil-std-1553.png"));
 	m_texmgr.LoadTexture("filter-mipi-d-phy-data", FindDataFile("icons/filters/filter-mipi-d-phy-data.png"));
-	m_texmgr.LoadTexture("filter-mipi-d-phy-escape-mode", FindDataFile("icons/filters/filter-mipi-d-phy-escape-mode.png"));
+	m_texmgr.LoadTexture(
+		"filter-mipi-d-phy-escape-mode", FindDataFile("icons/filters/filter-mipi-d-phy-escape-mode.png"));
 	m_texmgr.LoadTexture("filter-mipi-d-phy-symbol", FindDataFile("icons/filters/filter-mipi-d-phy-symbol.png"));
 	m_texmgr.LoadTexture("filter-mipi-dsi-frame", FindDataFile("icons/filters/filter-mipi-dsi-frame.png"));
 	m_texmgr.LoadTexture("filter-mipi-dsi-packet", FindDataFile("icons/filters/filter-mipi-dsi-packet.png"));
@@ -390,7 +403,8 @@ void MainWindow::LoadFilterIcons()
 	m_texmgr.LoadTexture("filter-pcapng-import", FindDataFile("icons/filters/filter-pcapng-import.png"));
 	m_texmgr.LoadTexture("filter-pcie-data-link", FindDataFile("icons/filters/filter-pcie-data-link.png"));
 	m_texmgr.LoadTexture("filter-pcie-gen-1-2-logical", FindDataFile("icons/filters/filter-pcie-gen-1-2-logical.png"));
-	m_texmgr.LoadTexture("filter-pcie-gen-3-4-5-logical", FindDataFile("icons/filters/filter-pcie-gen-3-4-5-logical.png"));
+	m_texmgr.LoadTexture(
+		"filter-pcie-gen-3-4-5-logical", FindDataFile("icons/filters/filter-pcie-gen-3-4-5-logical.png"));
 	m_texmgr.LoadTexture("filter-pcie-link-training", FindDataFile("icons/filters/filter-pcie-link-training.png"));
 	m_texmgr.LoadTexture("filter-pcie-transport", FindDataFile("icons/filters/filter-pcie-transport.png"));
 	m_texmgr.LoadTexture("filter-peaks", FindDataFile("icons/filters/filter-peaks.png"));
@@ -452,182 +466,182 @@ void MainWindow::LoadFilterIcons()
 	m_texmgr.LoadTexture("input-sma", FindDataFile("icons/filters/input-sma.png"));
 
 	//Fill out map of filter class types to icon names
-	m_filterIconMap[type_index(typeid(ACCoupleFilter))] 						= "filter-ac-couple";
-	m_filterIconMap[type_index(typeid(ACRMSMeasurement))] 						= "filter-ac-rms";
-	m_filterIconMap[type_index(typeid(AddFilter))] 								= "filter-add";
-	m_filterIconMap[type_index(typeid(ADL5205Decoder))] 						= "filter-adl5205";
-	m_filterIconMap[type_index(typeid(AutocorrelationFilter))] 					= "filter-autocorrelation";
-	m_filterIconMap[type_index(typeid(AreaMeasurement))] 						= "filter-area-under-curve";
-	m_filterIconMap[type_index(typeid(AverageFilter))] 							= "filter-average";
-	m_filterIconMap[type_index(typeid(BandwidthMeasurement))] 					= "filter-bandwidth";
-	m_filterIconMap[type_index(typeid(BaseMeasurement))] 						= "filter-base";
-	m_filterIconMap[type_index(typeid(BINImportFilter))] 						= "filter-bin-import";
-	m_filterIconMap[type_index(typeid(BurstWidthMeasurement))] 					= "filter-burst-width";
-	m_filterIconMap[type_index(typeid(BusHeatmapFilter))] 						= "filter-bus-heatmap";
-	m_filterIconMap[type_index(typeid(CANAnalyzerFilter))] 						= "filter-can-analyzer";
-	m_filterIconMap[type_index(typeid(CANBitmaskFilter))] 						= "filter-can-bitmask";
-	m_filterIconMap[type_index(typeid(CANDecoder))] 							= "filter-can";
-	m_filterIconMap[type_index(typeid(CandumpImportFilter))] 					= "filter-candump-import";
-	m_filterIconMap[type_index(typeid(ChannelEmulationFilter))] 				= "filter-channel-emulation";
-	m_filterIconMap[type_index(typeid(ClipFilter))] 							= "filter-clip";
-	m_filterIconMap[type_index(typeid(ClockRecoveryFilter))]					= "filter-cdrpll";
-	m_filterIconMap[type_index(typeid(ConstellationFilter))] 					= "filter-constellation";
-	m_filterIconMap[type_index(typeid(ConstantFilter))]							= "filter-constant";
-	m_filterIconMap[type_index(typeid(ComplexImportFilter))]					= "filter-complex-import";
-	m_filterIconMap[type_index(typeid(ComplexSpectrogramFilter))]				= "filter-complex-spectrogram";
-	m_filterIconMap[type_index(typeid(CouplerDeEmbedFilter))]					= "filter-coupler-de-embed";
-	m_filterIconMap[type_index(typeid(CSVExportFilter))] 						= "filter-csv-export";
-	m_filterIconMap[type_index(typeid(CSVImportFilter))] 						= "filter-csv-import";
-	m_filterIconMap[type_index(typeid(CTLEFilter))] 							= "filter-ctle";
-	m_filterIconMap[type_index(typeid(CurrentShuntFilter))]						= "filter-current-shunt";
-	m_filterIconMap[type_index(typeid(DDR1Decoder))] 							= "filter-ddr1-command";
-	m_filterIconMap[type_index(typeid(DDR3Decoder))] 							= "filter-ddr3-command";
-	m_filterIconMap[type_index(typeid(DDJMeasurement))] 						= "filter-ddj";
-	m_filterIconMap[type_index(typeid(DeEmbedFilter))] 							= "filter-de-embed";
-	m_filterIconMap[type_index(typeid(DeskewFilter))] 							= "filter-deskew";
-	m_filterIconMap[type_index(typeid(DigitalToNRZFilter))] 					= "filter-digital-to-nrz";
-	m_filterIconMap[type_index(typeid(DigitalToPAM4Filter))] 					= "filter-digital-to-pam4";
-	m_filterIconMap[type_index(typeid(DivideFilter))] 							= "filter-divide";
-	m_filterIconMap[type_index(typeid(DownconvertFilter))] 						= "filter-downconvert";
-	m_filterIconMap[type_index(typeid(DownsampleFilter))] 						= "filter-downsample";
-	m_filterIconMap[type_index(typeid(DPAuxChannelDecoder))] 					= "filter-displayport-aux";
-	m_filterIconMap[type_index(typeid(DPhyHSClockRecoveryFilter))]				= "filter-clock-recovery-dphy-hs-mode";
-	m_filterIconMap[type_index(typeid(DPhyDataDecoder))] 						= "filter-mipi-d-phy-data";
-	m_filterIconMap[type_index(typeid(DPhyEscapeModeDecoder))] 					= "filter-mipi-d-phy-escape-mode";
-	m_filterIconMap[type_index(typeid(DPhySymbolDecoder))] 						= "filter-mipi-d-phy-symbol";
-	m_filterIconMap[type_index(typeid(DSIFrameDecoder))] 						= "filter-mipi-dsi-frame";
-	m_filterIconMap[type_index(typeid(DSIPacketDecoder))] 						= "filter-mipi-dsi-packet";
-	m_filterIconMap[type_index(typeid(DramClockFilter))] 						= "filter-dram-clocks";
-	m_filterIconMap[type_index(typeid(DramRefreshActivateMeasurement))] 		= "filter-dram-trfc";
-	m_filterIconMap[type_index(typeid(DramRowColumnLatencyMeasurement))] 		= "filter-dram-trcd";
-	m_filterIconMap[type_index(typeid(DutyCycleMeasurement))] 					= "filter-duty-cycle";
-	m_filterIconMap[type_index(typeid(DVIDecoder))] 							= "filter-dvi";
-	m_filterIconMap[type_index(typeid(EnvelopeFilter))] 						= "filter-envelope";
-	m_filterIconMap[type_index(typeid(EmphasisFilter))] 						= "filter-emphasis";
-	m_filterIconMap[type_index(typeid(EmphasisRemovalFilter))] 					= "filter-emphasis-removal";
-	m_filterIconMap[type_index(typeid(ESPIDecoder))] 							= "filter-intel-espi";
-	m_filterIconMap[type_index(typeid(EthernetAutonegotiationDecoder))] 		= "filter-rj45";
-	m_filterIconMap[type_index(typeid(EthernetAutonegotiationPageDecoder))] 	= "filter-rj45";
-	m_filterIconMap[type_index(typeid(EthernetBaseXAutonegotiationDecoder))] 	= "filter-lc";
-	m_filterIconMap[type_index(typeid(Ethernet10BaseTDecoder))] 				= "filter-rj45";
-	m_filterIconMap[type_index(typeid(Ethernet10GBaseRDecoder))]				= "filter-lc";
-	m_filterIconMap[type_index(typeid(Ethernet64b66bDecoder))] 					= "filter-64b66bdecoder";
-	m_filterIconMap[type_index(typeid(Ethernet100BaseT1Decoder))]				= "filter-rj45";
-	m_filterIconMap[type_index(typeid(Ethernet100BaseT1LinkTrainingDecoder))]	= "filter-rj45";
-	m_filterIconMap[type_index(typeid(Ethernet100BaseTXDecoder))]				= "filter-rj45";
-	m_filterIconMap[type_index(typeid(Ethernet1000BaseXDecoder))]				= "filter-lc";
-	m_filterIconMap[type_index(typeid(EthernetGMIIDecoder))]					= "filter-rj45";
-	m_filterIconMap[type_index(typeid(EthernetRGMIIDecoder))]					= "filter-rj45";
-	m_filterIconMap[type_index(typeid(EthernetRMIIDecoder))]					= "filter-rj45";
-	m_filterIconMap[type_index(typeid(EthernetSGMIIDecoder))]					= "filter-rj45";
-	m_filterIconMap[type_index(typeid(ExponentialMovingAverageFilter))]			= "filter-exponential-moving-average";
-	m_filterIconMap[type_index(typeid(EyeBitRateMeasurement))] 					= "filter-eyebitrate";
-	m_filterIconMap[type_index(typeid(EyeHeightMeasurement))] 					= "filter-eyeheight";
-	m_filterIconMap[type_index(typeid(EyeJitterMeasurement))] 					= "filter-eyejitter";
-	m_filterIconMap[type_index(typeid(EyePattern))] 							= "filter-eyepattern";
-	m_filterIconMap[type_index(typeid(EyePeriodMeasurement))] 					= "filter-eyeperiod";
-	m_filterIconMap[type_index(typeid(EyeWidthMeasurement))] 					= "filter-eyewidth";
-	m_filterIconMap[type_index(typeid(FallMeasurement))] 						= "filter-fall";
-	m_filterIconMap[type_index(typeid(FFTFilter))] 								= "filter-fft";
-	m_filterIconMap[type_index(typeid(FrequencyMeasurement))] 					= "filter-frequency";
-	m_filterIconMap[type_index(typeid(FullWidthHalfMax))] 						= "filter-fwhm";
-	m_filterIconMap[type_index(typeid(GateFilter))] 							= "filter-gate";
-	m_filterIconMap[type_index(typeid(GlitchRemovalFilter))] 					= "filter-glitch-removal";
-	m_filterIconMap[type_index(typeid(GroupDelayFilter))] 						= "filter-group-delay";
-	m_filterIconMap[type_index(typeid(HistogramFilter))] 						= "filter-histogram";
-	m_filterIconMap[type_index(typeid(HorizontalBathtub))] 						= "filter-horz-bathtub";
-	m_filterIconMap[type_index(typeid(HyperRAMDecoder))] 						= "filter-hyperram";
-	m_filterIconMap[type_index(typeid(IBM8b10bDecoder))] 						= "filter-8b10bdecoder";
-	m_filterIconMap[type_index(typeid(I2CDecoder))] 							= "filter-i2c";
-	m_filterIconMap[type_index(typeid(I2CEepromDecoder))] 						= "filter-i2c-eeprom";
-	m_filterIconMap[type_index(typeid(I2CRegisterDecoder))] 					= "filter-i2c-register";
-	m_filterIconMap[type_index(typeid(IBISDriverFilter))] 						= "filter-ibis-driver";
-	m_filterIconMap[type_index(typeid(InvertFilter))] 							= "filter-invert";
-	m_filterIconMap[type_index(typeid(IQDemuxFilter))] 							= "filter-iq-demux";
-	m_filterIconMap[type_index(typeid(IPv4Decoder))] 							= "filter-ipv4";
-	m_filterIconMap[type_index(typeid(J1939AnalogDecoder))] 					= "filter-j1939-analog";
-	m_filterIconMap[type_index(typeid(J1939BitmaskDecoder))] 					= "filter-j1939-bitmask";
-	m_filterIconMap[type_index(typeid(J1939PDUDecoder))] 						= "filter-j1939-pdu";
-	m_filterIconMap[type_index(typeid(J1939SourceMatchFilter))]					= "filter-j1939-source-match";
-	m_filterIconMap[type_index(typeid(J1939TransportDecoder))]					= "filter-j1939-transport";
-	m_filterIconMap[type_index(typeid(JitterFilter))] 							= "filter-jitter";
-	m_filterIconMap[type_index(typeid(JitterSpectrumFilter))] 					= "filter-jitter-spectrum";
-	m_filterIconMap[type_index(typeid(JtagDecoder))] 							= "filter-jtag";
-	m_filterIconMap[type_index(typeid(MaximumFilter))] 							= "filter-max";
-	m_filterIconMap[type_index(typeid(MDIODecoder))]							= "filter-mdio";
-	m_filterIconMap[type_index(typeid(MemoryFilter))] 							= "filter-memory";
-	m_filterIconMap[type_index(typeid(MilStd1553Decoder))] 						= "filter-mil-std-1553";
-	m_filterIconMap[type_index(typeid(MinimumFilter))] 							= "filter-min";
-	m_filterIconMap[type_index(typeid(MovingAverageFilter))] 					= "filter-moving-average";
-	m_filterIconMap[type_index(typeid(MultiplyFilter))] 						= "filter-multiply";
-	m_filterIconMap[type_index(typeid(NCOFilter))] 								= "filter-sine";
-	m_filterIconMap[type_index(typeid(NoiseFilter))] 								= "filter-noise";
-	m_filterIconMap[type_index(typeid(OneWireDecoder))] 						= "filter-1-wire";
-	m_filterIconMap[type_index(typeid(PAMEdgeDetectorFilter))] 					= "filter-pam4-edge-detect";
-	m_filterIconMap[type_index(typeid(PAM4DemodulatorFilter))] 					= "filter-pam4-demodulator";
-	m_filterIconMap[type_index(typeid(PcapngExportFilter))] 					= "filter-pcapng-export";
-	m_filterIconMap[type_index(typeid(PcapngImportFilter))] 					= "filter-pcapng-import";
-	m_filterIconMap[type_index(typeid(PCIe128b130bDecoder))] 					= "filter-64b66bdecoder";
-	m_filterIconMap[type_index(typeid(PCIeDataLinkDecoder))] 					= "filter-pcie-data-link";
-	m_filterIconMap[type_index(typeid(PCIeGen2LogicalDecoder))] 				= "filter-pcie-gen-1-2-logical";
-	m_filterIconMap[type_index(typeid(PCIeGen3LogicalDecoder))] 				= "filter-pcie-gen-3-4-5-logical";
-	m_filterIconMap[type_index(typeid(PCIeLinkTrainingDecoder))] 				= "filter-pcie-link-training";
-	m_filterIconMap[type_index(typeid(PCIeTransportDecoder))] 					= "filter-pcie-transport";
-	m_filterIconMap[type_index(typeid(PeaksFilter))] 							= "filter-peaks";
-	m_filterIconMap[type_index(typeid(PeakHoldFilter))] 						= "filter-peak-hold";
-	m_filterIconMap[type_index(typeid(PhaseMeasurement))] 						= "filter-phase";
-	m_filterIconMap[type_index(typeid(PhaseNonlinearityFilter))] 				= "filter-phase-nonlinearity";
-	m_filterIconMap[type_index(typeid(PkPkMeasurement))] 						= "filter-peaktopeak";
-	m_filterIconMap[type_index(typeid(PeriodMeasurement))] 						= "filter-period";
-	m_filterIconMap[type_index(typeid(PulseWidthMeasurement))] 					= "filter-pulse-width";
-	m_filterIconMap[type_index(typeid(PRBSGeneratorFilter))]					= "filter-prbs";
-	m_filterIconMap[type_index(typeid(PRBSCheckerFilter))]						= "filter-prbs-checker";
-	m_filterIconMap[type_index(typeid(QSPIDecoder))]							= "filter-quad-spi";
-	m_filterIconMap[type_index(typeid(QSGMIIDecoder))]							= "filter-rj45";
-	m_filterIconMap[type_index(typeid(QuadratureDecoder))]						= "filter-quadrature";
-	m_filterIconMap[type_index(typeid(RiseMeasurement))] 						= "filter-rise";
-	m_filterIconMap[type_index(typeid(RMSMeasurement))] 						= "filter-rms";
-	m_filterIconMap[type_index(typeid(ScalarPulseDelayFilter))] 				= "filter-scalar-pulse-delay";
-	m_filterIconMap[type_index(typeid(ScalarStairstepFilter))] 					= "filter-scalar-stairstep";
-	m_filterIconMap[type_index(typeid(SDCmdDecoder))] 							= "filter-sd-command";
-	m_filterIconMap[type_index(typeid(SDDataDecoder))] 							= "filter-sd-data";
-	m_filterIconMap[type_index(typeid(SetupHoldMeasurement))] 					= "filter-setup-hold";
-	m_filterIconMap[type_index(typeid(SPIDecoder))] 							= "filter-spi";
-	m_filterIconMap[type_index(typeid(SquelchFilter))] 							= "filter-squelch";
-	m_filterIconMap[type_index(typeid(StepGeneratorFilter))] 					= "filter-step";
-	m_filterIconMap[type_index(typeid(SubtractFilter))] 						= "filter-subtract";
-	m_filterIconMap[type_index(typeid(SWDDecoder))] 							= "filter-swd";
-	m_filterIconMap[type_index(typeid(SWDMemAPDecoder))] 						= "filter-swd-mem-ap";
-	m_filterIconMap[type_index(typeid(TachometerFilter))] 						= "filter-tachometer";
-	m_filterIconMap[type_index(typeid(TCPDecoder))] 							= "filter-tcp";
-	m_filterIconMap[type_index(typeid(TDRFilter))] 								= "filter-tdr";
-	m_filterIconMap[type_index(typeid(ThermalDiodeFilter))] 					= "filter-thermal-diode";
-	m_filterIconMap[type_index(typeid(ThresholdFilter))] 						= "filter-threshold";
-	m_filterIconMap[type_index(typeid(TIEMeasurement))] 						= "filter-clock-jitter-tie";
-	m_filterIconMap[type_index(typeid(TimeOutsideLevelMeasurement))] 			= "filter-time-outside";
-	m_filterIconMap[type_index(typeid(TMDSDecoder))] 							= "filter-8b10b-tmds";
-	m_filterIconMap[type_index(typeid(ToneGeneratorFilter))] 					= "filter-sine";
-	m_filterIconMap[type_index(typeid(TopMeasurement))] 						= "filter-top";
-	m_filterIconMap[type_index(typeid(TRCImportFilter))] 						= "filter-trc-import";
-	m_filterIconMap[type_index(typeid(TrendFilter))] 							= "filter-trend";
-	m_filterIconMap[type_index(typeid(TopMeasurement))] 						= "filter-top";
-	m_filterIconMap[type_index(typeid(TwoPortShuntThroughFilter))] 				= "filter-2-port-shunt";
-	m_filterIconMap[type_index(typeid(OvershootMeasurement))]					= "filter-overshoot";
-	m_filterIconMap[type_index(typeid(SpectrogramFilter))]						= "filter-spectrogram";
-	m_filterIconMap[type_index(typeid(UartClockRecoveryFilter))]	 			= "filter-clock-recovery-uart";
-	m_filterIconMap[type_index(typeid(UARTDecoder))]	 						= "filter-uart";
-	m_filterIconMap[type_index(typeid(USB2PMADecoder))] 						= "filter-usb2-pma";
-	m_filterIconMap[type_index(typeid(USB2PCSDecoder))] 						= "filter-usb2-pcs";
-	m_filterIconMap[type_index(typeid(USB2ActivityDecoder))] 					= "filter-usb2-activity";
-	m_filterIconMap[type_index(typeid(UndershootMeasurement))] 					= "filter-undershoot";
-	m_filterIconMap[type_index(typeid(UpsampleFilter))] 						= "filter-upsample";
-	m_filterIconMap[type_index(typeid(VCDImportFilter))] 						= "filter-vcd-import";
-	m_filterIconMap[type_index(typeid(VerticalBathtub))] 						= "filter-vertical-bathtub";
-	m_filterIconMap[type_index(typeid(Waterfall))] 								= "filter-waterfall";
-	m_filterIconMap[type_index(typeid(WAVImportFilter))] 						= "filter-wav-import";
-	m_filterIconMap[type_index(typeid(WFMImportFilter))] 						= "filter-wfm-import";
-	m_filterIconMap[type_index(typeid(WindowFilter))] 							= "filter-window";
-	m_filterIconMap[type_index(typeid(XYSweepFilter))] 							= "filter-xy-sweep";
+	m_filterIconMap[type_index(typeid(ACCoupleFilter))] = "filter-ac-couple";
+	m_filterIconMap[type_index(typeid(ACRMSMeasurement))] = "filter-ac-rms";
+	m_filterIconMap[type_index(typeid(AddFilter))] = "filter-add";
+	m_filterIconMap[type_index(typeid(ADL5205Decoder))] = "filter-adl5205";
+	m_filterIconMap[type_index(typeid(AutocorrelationFilter))] = "filter-autocorrelation";
+	m_filterIconMap[type_index(typeid(AreaMeasurement))] = "filter-area-under-curve";
+	m_filterIconMap[type_index(typeid(AverageFilter))] = "filter-average";
+	m_filterIconMap[type_index(typeid(BandwidthMeasurement))] = "filter-bandwidth";
+	m_filterIconMap[type_index(typeid(BaseMeasurement))] = "filter-base";
+	m_filterIconMap[type_index(typeid(BINImportFilter))] = "filter-bin-import";
+	m_filterIconMap[type_index(typeid(BurstWidthMeasurement))] = "filter-burst-width";
+	m_filterIconMap[type_index(typeid(BusHeatmapFilter))] = "filter-bus-heatmap";
+	m_filterIconMap[type_index(typeid(CANAnalyzerFilter))] = "filter-can-analyzer";
+	m_filterIconMap[type_index(typeid(CANBitmaskFilter))] = "filter-can-bitmask";
+	m_filterIconMap[type_index(typeid(CANDecoder))] = "filter-can";
+	m_filterIconMap[type_index(typeid(CandumpImportFilter))] = "filter-candump-import";
+	m_filterIconMap[type_index(typeid(ChannelEmulationFilter))] = "filter-channel-emulation";
+	m_filterIconMap[type_index(typeid(ClipFilter))] = "filter-clip";
+	m_filterIconMap[type_index(typeid(ClockRecoveryFilter))] = "filter-cdrpll";
+	m_filterIconMap[type_index(typeid(ConstellationFilter))] = "filter-constellation";
+	m_filterIconMap[type_index(typeid(ConstantFilter))] = "filter-constant";
+	m_filterIconMap[type_index(typeid(ComplexImportFilter))] = "filter-complex-import";
+	m_filterIconMap[type_index(typeid(ComplexSpectrogramFilter))] = "filter-complex-spectrogram";
+	m_filterIconMap[type_index(typeid(CouplerDeEmbedFilter))] = "filter-coupler-de-embed";
+	m_filterIconMap[type_index(typeid(CSVExportFilter))] = "filter-csv-export";
+	m_filterIconMap[type_index(typeid(CSVImportFilter))] = "filter-csv-import";
+	m_filterIconMap[type_index(typeid(CTLEFilter))] = "filter-ctle";
+	m_filterIconMap[type_index(typeid(CurrentShuntFilter))] = "filter-current-shunt";
+	m_filterIconMap[type_index(typeid(DDR1Decoder))] = "filter-ddr1-command";
+	m_filterIconMap[type_index(typeid(DDR3Decoder))] = "filter-ddr3-command";
+	m_filterIconMap[type_index(typeid(DDJMeasurement))] = "filter-ddj";
+	m_filterIconMap[type_index(typeid(DeEmbedFilter))] = "filter-de-embed";
+	m_filterIconMap[type_index(typeid(DeskewFilter))] = "filter-deskew";
+	m_filterIconMap[type_index(typeid(DigitalToNRZFilter))] = "filter-digital-to-nrz";
+	m_filterIconMap[type_index(typeid(DigitalToPAM4Filter))] = "filter-digital-to-pam4";
+	m_filterIconMap[type_index(typeid(DivideFilter))] = "filter-divide";
+	m_filterIconMap[type_index(typeid(DownconvertFilter))] = "filter-downconvert";
+	m_filterIconMap[type_index(typeid(DownsampleFilter))] = "filter-downsample";
+	m_filterIconMap[type_index(typeid(DPAuxChannelDecoder))] = "filter-displayport-aux";
+	m_filterIconMap[type_index(typeid(DPhyHSClockRecoveryFilter))] = "filter-clock-recovery-dphy-hs-mode";
+	m_filterIconMap[type_index(typeid(DPhyDataDecoder))] = "filter-mipi-d-phy-data";
+	m_filterIconMap[type_index(typeid(DPhyEscapeModeDecoder))] = "filter-mipi-d-phy-escape-mode";
+	m_filterIconMap[type_index(typeid(DPhySymbolDecoder))] = "filter-mipi-d-phy-symbol";
+	m_filterIconMap[type_index(typeid(DSIFrameDecoder))] = "filter-mipi-dsi-frame";
+	m_filterIconMap[type_index(typeid(DSIPacketDecoder))] = "filter-mipi-dsi-packet";
+	m_filterIconMap[type_index(typeid(DramClockFilter))] = "filter-dram-clocks";
+	m_filterIconMap[type_index(typeid(DramRefreshActivateMeasurement))] = "filter-dram-trfc";
+	m_filterIconMap[type_index(typeid(DramRowColumnLatencyMeasurement))] = "filter-dram-trcd";
+	m_filterIconMap[type_index(typeid(DutyCycleMeasurement))] = "filter-duty-cycle";
+	m_filterIconMap[type_index(typeid(DVIDecoder))] = "filter-dvi";
+	m_filterIconMap[type_index(typeid(EnvelopeFilter))] = "filter-envelope";
+	m_filterIconMap[type_index(typeid(EmphasisFilter))] = "filter-emphasis";
+	m_filterIconMap[type_index(typeid(EmphasisRemovalFilter))] = "filter-emphasis-removal";
+	m_filterIconMap[type_index(typeid(ESPIDecoder))] = "filter-intel-espi";
+	m_filterIconMap[type_index(typeid(EthernetAutonegotiationDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(EthernetAutonegotiationPageDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(EthernetBaseXAutonegotiationDecoder))] = "filter-lc";
+	m_filterIconMap[type_index(typeid(Ethernet10BaseTDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(Ethernet10GBaseRDecoder))] = "filter-lc";
+	m_filterIconMap[type_index(typeid(Ethernet64b66bDecoder))] = "filter-64b66bdecoder";
+	m_filterIconMap[type_index(typeid(Ethernet100BaseT1Decoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(Ethernet100BaseT1LinkTrainingDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(Ethernet100BaseTXDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(Ethernet1000BaseXDecoder))] = "filter-lc";
+	m_filterIconMap[type_index(typeid(EthernetGMIIDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(EthernetRGMIIDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(EthernetRMIIDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(EthernetSGMIIDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(ExponentialMovingAverageFilter))] = "filter-exponential-moving-average";
+	m_filterIconMap[type_index(typeid(EyeBitRateMeasurement))] = "filter-eyebitrate";
+	m_filterIconMap[type_index(typeid(EyeHeightMeasurement))] = "filter-eyeheight";
+	m_filterIconMap[type_index(typeid(EyeJitterMeasurement))] = "filter-eyejitter";
+	m_filterIconMap[type_index(typeid(EyePattern))] = "filter-eyepattern";
+	m_filterIconMap[type_index(typeid(EyePeriodMeasurement))] = "filter-eyeperiod";
+	m_filterIconMap[type_index(typeid(EyeWidthMeasurement))] = "filter-eyewidth";
+	m_filterIconMap[type_index(typeid(FallMeasurement))] = "filter-fall";
+	m_filterIconMap[type_index(typeid(FFTFilter))] = "filter-fft";
+	m_filterIconMap[type_index(typeid(FrequencyMeasurement))] = "filter-frequency";
+	m_filterIconMap[type_index(typeid(FullWidthHalfMax))] = "filter-fwhm";
+	m_filterIconMap[type_index(typeid(GateFilter))] = "filter-gate";
+	m_filterIconMap[type_index(typeid(GlitchRemovalFilter))] = "filter-glitch-removal";
+	m_filterIconMap[type_index(typeid(GroupDelayFilter))] = "filter-group-delay";
+	m_filterIconMap[type_index(typeid(HistogramFilter))] = "filter-histogram";
+	m_filterIconMap[type_index(typeid(HorizontalBathtub))] = "filter-horz-bathtub";
+	m_filterIconMap[type_index(typeid(HyperRAMDecoder))] = "filter-hyperram";
+	m_filterIconMap[type_index(typeid(IBM8b10bDecoder))] = "filter-8b10bdecoder";
+	m_filterIconMap[type_index(typeid(I2CDecoder))] = "filter-i2c";
+	m_filterIconMap[type_index(typeid(I2CEepromDecoder))] = "filter-i2c-eeprom";
+	m_filterIconMap[type_index(typeid(I2CRegisterDecoder))] = "filter-i2c-register";
+	m_filterIconMap[type_index(typeid(IBISDriverFilter))] = "filter-ibis-driver";
+	m_filterIconMap[type_index(typeid(InvertFilter))] = "filter-invert";
+	m_filterIconMap[type_index(typeid(IQDemuxFilter))] = "filter-iq-demux";
+	m_filterIconMap[type_index(typeid(IPv4Decoder))] = "filter-ipv4";
+	m_filterIconMap[type_index(typeid(J1939AnalogDecoder))] = "filter-j1939-analog";
+	m_filterIconMap[type_index(typeid(J1939BitmaskDecoder))] = "filter-j1939-bitmask";
+	m_filterIconMap[type_index(typeid(J1939PDUDecoder))] = "filter-j1939-pdu";
+	m_filterIconMap[type_index(typeid(J1939SourceMatchFilter))] = "filter-j1939-source-match";
+	m_filterIconMap[type_index(typeid(J1939TransportDecoder))] = "filter-j1939-transport";
+	m_filterIconMap[type_index(typeid(JitterFilter))] = "filter-jitter";
+	m_filterIconMap[type_index(typeid(JitterSpectrumFilter))] = "filter-jitter-spectrum";
+	m_filterIconMap[type_index(typeid(JtagDecoder))] = "filter-jtag";
+	m_filterIconMap[type_index(typeid(MaximumFilter))] = "filter-max";
+	m_filterIconMap[type_index(typeid(MDIODecoder))] = "filter-mdio";
+	m_filterIconMap[type_index(typeid(MemoryFilter))] = "filter-memory";
+	m_filterIconMap[type_index(typeid(MilStd1553Decoder))] = "filter-mil-std-1553";
+	m_filterIconMap[type_index(typeid(MinimumFilter))] = "filter-min";
+	m_filterIconMap[type_index(typeid(MovingAverageFilter))] = "filter-moving-average";
+	m_filterIconMap[type_index(typeid(MultiplyFilter))] = "filter-multiply";
+	m_filterIconMap[type_index(typeid(NCOFilter))] = "filter-sine";
+	m_filterIconMap[type_index(typeid(NoiseFilter))] = "filter-noise";
+	m_filterIconMap[type_index(typeid(OneWireDecoder))] = "filter-1-wire";
+	m_filterIconMap[type_index(typeid(PAMEdgeDetectorFilter))] = "filter-pam4-edge-detect";
+	m_filterIconMap[type_index(typeid(PAM4DemodulatorFilter))] = "filter-pam4-demodulator";
+	m_filterIconMap[type_index(typeid(PcapngExportFilter))] = "filter-pcapng-export";
+	m_filterIconMap[type_index(typeid(PcapngImportFilter))] = "filter-pcapng-import";
+	m_filterIconMap[type_index(typeid(PCIe128b130bDecoder))] = "filter-64b66bdecoder";
+	m_filterIconMap[type_index(typeid(PCIeDataLinkDecoder))] = "filter-pcie-data-link";
+	m_filterIconMap[type_index(typeid(PCIeGen2LogicalDecoder))] = "filter-pcie-gen-1-2-logical";
+	m_filterIconMap[type_index(typeid(PCIeGen3LogicalDecoder))] = "filter-pcie-gen-3-4-5-logical";
+	m_filterIconMap[type_index(typeid(PCIeLinkTrainingDecoder))] = "filter-pcie-link-training";
+	m_filterIconMap[type_index(typeid(PCIeTransportDecoder))] = "filter-pcie-transport";
+	m_filterIconMap[type_index(typeid(PeaksFilter))] = "filter-peaks";
+	m_filterIconMap[type_index(typeid(PeakHoldFilter))] = "filter-peak-hold";
+	m_filterIconMap[type_index(typeid(PhaseMeasurement))] = "filter-phase";
+	m_filterIconMap[type_index(typeid(PhaseNonlinearityFilter))] = "filter-phase-nonlinearity";
+	m_filterIconMap[type_index(typeid(PkPkMeasurement))] = "filter-peaktopeak";
+	m_filterIconMap[type_index(typeid(PeriodMeasurement))] = "filter-period";
+	m_filterIconMap[type_index(typeid(PulseWidthMeasurement))] = "filter-pulse-width";
+	m_filterIconMap[type_index(typeid(PRBSGeneratorFilter))] = "filter-prbs";
+	m_filterIconMap[type_index(typeid(PRBSCheckerFilter))] = "filter-prbs-checker";
+	m_filterIconMap[type_index(typeid(QSPIDecoder))] = "filter-quad-spi";
+	m_filterIconMap[type_index(typeid(QSGMIIDecoder))] = "filter-rj45";
+	m_filterIconMap[type_index(typeid(QuadratureDecoder))] = "filter-quadrature";
+	m_filterIconMap[type_index(typeid(RiseMeasurement))] = "filter-rise";
+	m_filterIconMap[type_index(typeid(RMSMeasurement))] = "filter-rms";
+	m_filterIconMap[type_index(typeid(ScalarPulseDelayFilter))] = "filter-scalar-pulse-delay";
+	m_filterIconMap[type_index(typeid(ScalarStairstepFilter))] = "filter-scalar-stairstep";
+	m_filterIconMap[type_index(typeid(SDCmdDecoder))] = "filter-sd-command";
+	m_filterIconMap[type_index(typeid(SDDataDecoder))] = "filter-sd-data";
+	m_filterIconMap[type_index(typeid(SetupHoldMeasurement))] = "filter-setup-hold";
+	m_filterIconMap[type_index(typeid(SPIDecoder))] = "filter-spi";
+	m_filterIconMap[type_index(typeid(SquelchFilter))] = "filter-squelch";
+	m_filterIconMap[type_index(typeid(StepGeneratorFilter))] = "filter-step";
+	m_filterIconMap[type_index(typeid(SubtractFilter))] = "filter-subtract";
+	m_filterIconMap[type_index(typeid(SWDDecoder))] = "filter-swd";
+	m_filterIconMap[type_index(typeid(SWDMemAPDecoder))] = "filter-swd-mem-ap";
+	m_filterIconMap[type_index(typeid(TachometerFilter))] = "filter-tachometer";
+	m_filterIconMap[type_index(typeid(TCPDecoder))] = "filter-tcp";
+	m_filterIconMap[type_index(typeid(TDRFilter))] = "filter-tdr";
+	m_filterIconMap[type_index(typeid(ThermalDiodeFilter))] = "filter-thermal-diode";
+	m_filterIconMap[type_index(typeid(ThresholdFilter))] = "filter-threshold";
+	m_filterIconMap[type_index(typeid(TIEMeasurement))] = "filter-clock-jitter-tie";
+	m_filterIconMap[type_index(typeid(TimeOutsideLevelMeasurement))] = "filter-time-outside";
+	m_filterIconMap[type_index(typeid(TMDSDecoder))] = "filter-8b10b-tmds";
+	m_filterIconMap[type_index(typeid(ToneGeneratorFilter))] = "filter-sine";
+	m_filterIconMap[type_index(typeid(TopMeasurement))] = "filter-top";
+	m_filterIconMap[type_index(typeid(TRCImportFilter))] = "filter-trc-import";
+	m_filterIconMap[type_index(typeid(TrendFilter))] = "filter-trend";
+	m_filterIconMap[type_index(typeid(TopMeasurement))] = "filter-top";
+	m_filterIconMap[type_index(typeid(TwoPortShuntThroughFilter))] = "filter-2-port-shunt";
+	m_filterIconMap[type_index(typeid(OvershootMeasurement))] = "filter-overshoot";
+	m_filterIconMap[type_index(typeid(SpectrogramFilter))] = "filter-spectrogram";
+	m_filterIconMap[type_index(typeid(UartClockRecoveryFilter))] = "filter-clock-recovery-uart";
+	m_filterIconMap[type_index(typeid(UARTDecoder))] = "filter-uart";
+	m_filterIconMap[type_index(typeid(USB2PMADecoder))] = "filter-usb2-pma";
+	m_filterIconMap[type_index(typeid(USB2PCSDecoder))] = "filter-usb2-pcs";
+	m_filterIconMap[type_index(typeid(USB2ActivityDecoder))] = "filter-usb2-activity";
+	m_filterIconMap[type_index(typeid(UndershootMeasurement))] = "filter-undershoot";
+	m_filterIconMap[type_index(typeid(UpsampleFilter))] = "filter-upsample";
+	m_filterIconMap[type_index(typeid(VCDImportFilter))] = "filter-vcd-import";
+	m_filterIconMap[type_index(typeid(VerticalBathtub))] = "filter-vertical-bathtub";
+	m_filterIconMap[type_index(typeid(Waterfall))] = "filter-waterfall";
+	m_filterIconMap[type_index(typeid(WAVImportFilter))] = "filter-wav-import";
+	m_filterIconMap[type_index(typeid(WFMImportFilter))] = "filter-wfm-import";
+	m_filterIconMap[type_index(typeid(WindowFilter))] = "filter-window";
+	m_filterIconMap[type_index(typeid(XYSweepFilter))] = "filter-xy-sweep";
 }
 
 ///@brief Gets the icon to use for a filter
@@ -798,8 +812,8 @@ void MainWindow::LoadMiscIcons()
 	m_texmgr.LoadTexture("error", FindDataFile("icons/48x48/dialog-error.png"));
 	m_texmgr.LoadTexture("warning", FindDataFile("icons/48x48/dialog-warning-2.png"));
 	m_texmgr.LoadTexture("info", FindDataFile("icons/48x48/dialog-information-3.png"));
-	m_texmgr.LoadTexture("visible-spectrum-380nm-750nm",
-		FindDataFile("icons/gradients/visible-spectrum-380nm-750nm.png"));
+	m_texmgr.LoadTexture(
+		"visible-spectrum-380nm-750nm", FindDataFile("icons/gradients/visible-spectrum-380nm-750nm.png"));
 }
 
 /**

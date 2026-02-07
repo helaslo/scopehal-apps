@@ -642,7 +642,7 @@ void MainWindow::RenderUI()
 	if(m_lastWindowTitle != title)
 	{
 		m_lastWindowTitle = title;
-		glfwSetWindowTitle(m_window, title.c_str());
+		m_window->UpdateWindowTitle(title);
 	}
 
 	auto defaultFont = GetFontPref("Appearance.General.default_font");
@@ -1128,7 +1128,7 @@ void MainWindow::ToolbarButtons()
 
 	//Fullscreen toggle
 	ImGui::SameLine(0.0, 0.0);
-	if(m_fullscreen)
+	if(IsFullscreen())
 	{
 		if(ImGui::ImageButton("fullscreen-exit", GetTexture("fullscreen-exit"), buttonsize))
 			SetFullscreen(false);
@@ -3266,7 +3266,7 @@ YAML::Node MainWindow::SerializeUIConfiguration()
 	YAML::Node window;
 	window["height"] = m_height;
 	window["width"] = m_width;
-	window["fullscreen"] = m_fullscreen;
+	window["fullscreen"] = IsFullscreen();
 	node["window"] = window;
 
 	//Waveform areas are hierarchical internally, but written as separate area and group headings

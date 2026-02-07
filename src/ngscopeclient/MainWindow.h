@@ -50,6 +50,7 @@
 #include "TutorialWizard.h"
 #include "Workspace.h"
 #include "imgui_markdown.h"
+#include "nfd.h"
 
 #include "../scopehal/PacketDecoder.h"
 
@@ -235,6 +236,12 @@ public:
 	std::shared_ptr<TutorialWizard> GetTutorialWizard()
 	{ return m_tutorialDialog; }
 
+	bool ShallClose()
+	{
+		return m_window->ShallClose();
+	}
+
+	std::optional<nfdwindowhandle_t> GetNFDHandleForMainWindow() { return m_window->GetNFDWindowHandle(); };
 protected:
 	virtual void DoRender(vk::raii::CommandBuffer& cmdBuf);
 

@@ -47,13 +47,8 @@ MetricsDialog::MetricsDialog(Session* session)
 {
 	m_displayRefreshRate = 0;
 
-	auto mon = glfwGetPrimaryMonitor();
-	if(mon)
-	{
-		auto mode = glfwGetVideoMode(mon);
-		if(mode)
-			m_displayRefreshRate = mode->refreshRate;
-	}
+		if(auto refreshOpt=g_renderEnv->GetPrimaryMonitorRefreshRate();refreshOpt)
+			m_displayRefreshRate = *refreshOpt;
 }
 
 MetricsDialog::~MetricsDialog()

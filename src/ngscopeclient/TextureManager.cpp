@@ -36,6 +36,8 @@
 #include "ngscopeclient.h"
 #include "TextureManager.h"
 
+#include "AbstractRenderingEnvironment.h"
+
 using namespace std;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -424,9 +426,8 @@ png_structp TextureManager::LoadPNG(
 /**
 	@brief Loads a PNG to a GLFWimage
  */
-GLFWimage TextureManager::LoadPNGToGLFWImage(const string& path)
+std::shared_ptr<const AbstractRenderingEnvironment::NativeImage> TextureManager::LoadPNGToNativeImage(const string& path)
 {
-	GLFWimage img;
 
 	//Load the image metadata
 	size_t width;
@@ -437,26 +438,23 @@ GLFWimage TextureManager::LoadPNGToGLFWImage(const string& path)
 	auto png = LoadPNG(path, width, height, fp, info, end);
 	if(!png)
 	{
-		img.width = 0;
-		img.height = 0;
-		img.pixels = nullptr;
-		return img;
+		return {};
 	}
 
 	//Copy metadata and allocate pixels
-	img.width = width;
-	img.height = height;
 	int bytesPerComponent = 1;
 	size_t bytesPerPixel = 4*bytesPerComponent;
-	img.pixels = new uint8_t[width * height * bytesPerPixel];
+	std::vector<uint8_t> pixels(width * height * bytesPerPixel);
 
 	//Copy pixels
 	auto rowPtrs = png_get_rows(png, info);
 	size_t rowSize = width * bytesPerPixel;
 	for(size_t y=0; y<height; y++)
-		memcpy(img.pixels + (y*rowSize), rowPtrs[y], rowSize);
+	{
+		memcpy(&pixels.at(y*rowSize), rowPtrs[y], rowSize);
+	}
 
-	return img;
+	return std::make_shared<AbstractRenderingEnvironment::NativeImage>(width, height, pixels);
 }
 
 /**
